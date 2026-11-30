@@ -14,7 +14,8 @@ type publishes from
 [FAIR-bioHeaders-Specification](https://github.com/FAIR-bioHeaders/FAIR-bioHeaders-Specification).
 Open FHR-specific issues and branches here, and send finished work there by pull
 request. The repository's `main` keeps the published `fhr.json`, `fhp.json`,
-`fhgff3.json` and `jsonld/` byte-identical to shared `main`. What belongs here,
+`fhgff3.json`, `jsonld/` and the other published copies byte-identical to the
+pinned shared release (currently `v0.6.0`), not to shared `main`. What belongs here,
 what publishes elsewhere, and the inherited FHP/FHGFF3/shared fixtures are
 classified in [docs/DEVELOPMENT-TREE.md](docs/DEVELOPMENT-TREE.md); the family
 migration is tracked in
@@ -36,6 +37,7 @@ See README for Python requirements and environment setup. From this checkout:
 python -m pip install -r requirements-linkml.txt
 python -m unittest discover -s tests -v
 python scripts/check_development_tree.py
+python scripts/check_development_tree.py --remote   # network: the pinned shared release
 python scripts/validate_examples.py
 python scripts/check_linkml.py
 python scripts/check_schema_drift.py
@@ -63,3 +65,12 @@ Use Chicago bibliography entries with DOI resolver links in human-readable citat
 ## License of contributions
 
 New project contributions from March 2025 onward use [MPL-2.0](LICENSE). David Molik left USDA in February 2025. Historical USDA public-domain material remains public domain within the United States; its original notice is preserved in LICENSE. Previously granted permissions and third-party terms remain intact. The project includes both historical material and subsequent MPL-2.0 contributions; file notices and history identify provenance. New contributions must have the rights needed for their declared license; retain source notices.
+
+## Review and merge handoff
+
+Every PR receives independent review from another actual model, preferably from
+a different family. Record author and reviewer identities. Agents fix failing CI
+and actionable overall/inline reviews and hand the validated current head to a
+human. Only humans merge; agents never merge, enable auto-merge, queue a merge,
+use a merge proxy or push a default branch as a substitute. See
+[AGENTS.md](AGENTS.md) for the current policy and review dispositions.

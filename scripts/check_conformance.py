@@ -8,9 +8,12 @@ URL selects (docs/SCHEMA-VERSIONS.md; needs PyYAML and jsonschema, and git tags
 for older releases); JSON-LD vectors are read by rule J1 first.
 ``--converter`` runs fhr-fasta-validate/fhr-gfa-validate on every FASTA/GFA
 vector and ``fhr-convert in.html out.json`` or ``fhr-convert in.jsonld out.json``
-on every microdata or JSON-LD vector: valid vectors must exit 0 (microdata and
-JSON-LD ones must also produce exactly the manifest metadata) and invalid
-vectors nonzero. A converter that rejects every vector of a format as an
+on every microdata or JSON-LD vector: valid vectors must exit 0 and invalid
+vectors must exit 1 with a diagnostic (tracebacks/process failures do not count).
+A manifest may explicitly allow an unsupported-schema result instead of a
+validation decision; that still requires a normal rejection, not an execution
+failure. Microdata and JSON-LD vectors must also produce exactly the manifest
+metadata. A converter that rejects every vector of a format as an
 unsupported file extension predates that format; those vectors are left out and
 reported, unless ``--require-format`` names the format. ``--skip-format`` leaves
 out a format explicitly.
@@ -474,6 +477,17 @@ def check_converter(conformance, manifest, location, skip=(), require=(), unsupp
                     capture_output=True, text=True, timeout=120, cwd=temporary,
                     env={**os.environ, "PYTHONSAFEPATH": "1"},
                 )
+            diagnostic = (result.stderr + result.stdout).strip()
+            if result.returncode != 0 and (result.returncode != 1 or not diagnostic
+                    or "Traceback (most recent call last)" in diagnostic):
+                # A process failure is not evidence that the converter judged
+                # this vector invalid. Never hide it as a known gap or an
+                # unsupported format, even when its output includes that text.
+                by_format.setdefault(vector["format"], []).append(False)
+                detail = diagnostic.splitlines()[-1] if diagnostic else "no diagnostic"
+                problems.append(f"{vector['id']}: converter execution failure "
+                                f"(exit {result.returncode}: {detail})")
+                continue
             accepted = result.returncode == 0
             by_format.setdefault(vector["format"], []).append(
                 not accepted and UNSUPPORTED in (result.stderr + result.stdout))
@@ -494,15 +508,24 @@ def check_converter(conformance, manifest, location, skip=(), require=(), unsupp
             detail = (result.stderr or result.stdout).strip().splitlines()
             problems.append(f"{vector['id']}: converter rejected it without an unsupported "
                             f"schema version message ({detail[-1] if detail else 'no output'})")
-        if accepted != (vector["expected"] == "valid"):
+        converter_results = vector.get("converterResults")
+        observed_result = "valid" if accepted else (
+            "unsupported-version" if UNSUPPORTED_VERSION in
+            (result.stderr + result.stdout).lower() else "invalid")
+        matches_expectation = (
+            observed_result in converter_results if converter_results
+            else accepted == (vector["expected"] == "valid")
+        )
+        if not matches_expectation:
             detail = (result.stderr or result.stdout).strip().splitlines()
             detail = detail[-1] if detail else f"exit {result.returncode}"
             outcome = "accepted" if accepted else f"rejected ({detail})"
-            expected = vector["expected"] + (f", {vector['rule']}" if "rule" in vector else "")
+            expected = (f"one of {', '.join(converter_results)}" if converter_results else
+                        vector["expected"] + (f", {vector['rule']}" if "rule" in vector else ""))
             problems.append(f"{vector['id']}: converter {outcome}; expected {expected}")
-        elif accepted and vector.get("warnings") and "warning" not in result.stderr.lower():
+        elif accepted and missing_warnings(vector.get("warnings", []), result.stderr):
             problems.append(f"{vector['id']}: converter printed no warning; expected one "
-                            f"under {', '.join(vector['warnings'])}")
+                            f"under {', '.join(missing_warnings(vector['warnings'], result.stderr))}")
         elif extracted is not None and not same_json(extracted, vector["metadata"]):
             differences = sorted(
                 key for key in extracted.keys() | vector["metadata"].keys()
@@ -520,6 +543,22 @@ def check_converter(conformance, manifest, location, skip=(), require=(), unsupp
         unsupported.update(skipped)
     return [problem[1] if isinstance(problem, tuple) else problem for problem in problems
             if not (isinstance(problem, tuple) and problem[0] in skipped)]
+
+
+def missing_warnings(rules, stderr):
+    """The rules in ``rules`` that no warning line on ``stderr`` names.
+
+    A vector's ``warnings`` lists the rules (R14) under which a validator should
+    warn. Any line containing "warning" is not enough: an unrelated warning, such
+    as one about the schema version, would satisfy it. Each listed rule needs its
+    own line that contains "warning" and names the rule as a complete token: no
+    letter, digit or underscore may touch it on either side, so R140, R14A and
+    XR14 do not count as R14.
+    """
+    lines = [line for line in stderr.splitlines() if "warning" in line.lower()]
+    return [rule for rule in rules
+            if not any(re.search(rf"(?<![A-Za-z0-9_]){re.escape(rule)}(?![A-Za-z0-9_])", line)
+                       for line in lines)]
 
 
 def main():

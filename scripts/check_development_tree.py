@@ -11,13 +11,18 @@ are compatibility copies that must stay byte-identical to the shared repository.
 Only the standard library is used. By default the check is offline: it compares
 each published file against the recorded SHA-256 of its shared copy, rejects
 unclassified files in a strict published location, and lists the files
-classified as removable. ``--shared PATH`` compares against a local
-FAIR-bioHeaders-Specification checkout instead, and ``--remote`` against its
-raw ``main`` over the network (as .github/workflows/published-files.yml does).
+classified as removable. ``--shared PATH`` additionally compares against a local
+FAIR-bioHeaders-Specification checkout (check out the pinned tag first),
+and ``--remote`` additionally compares the pinned release tag over the network (as
+.github/workflows/published-files.yml does). ``--remote --ref main`` compares with
+shared ``main`` instead; that comparison is advisory, because shared ``main`` may
+move ahead of the pinned release between releases.
 
-The published set and the digests mirror FAIR-bioHeaders-Specification main; the
-``published-files`` workflow checks the same files live. Keep this file and
-docs/DEVELOPMENT-TREE.md in sync when a file changes section.
+The published set and the digests mirror the pinned FAIR-bioHeaders-Specification
+release, SHARED_TAG (FAIR-bioHeaders-Specification#241: a released reference
+resolves at its release tag, never at ``main``). Moving the pin is a sync: update
+SHARED_TAG, SHARED_COMMIT, the copies and their digests together. Keep this file
+and docs/DEVELOPMENT-TREE.md in sync when a file changes section.
 """
 
 import argparse
@@ -30,8 +35,13 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 
 SHARED_REPOSITORY = "FAIR-bioHeaders-Specification"
-RAW_MAIN = ("https://raw.githubusercontent.com/FAIR-bioHeaders/"
-            + SHARED_REPOSITORY + "/main")
+RAW_BASE = ("https://raw.githubusercontent.com/FAIR-bioHeaders/"
+            + SHARED_REPOSITORY)
+
+# The shared release the published copies are synchronized to, and the commit
+# that tag resolves to. Released bytes are compared at the tag, not at main.
+SHARED_TAG = "v0.6.0"
+SHARED_COMMIT = "0ae18b00ee4bd71ab2dc28bae706b0f9d195076b"
 
 # Section 2 of docs/DEVELOPMENT-TREE.md: directories whose entire contents are
 # published. Every file below one of these does not have to be listed in
@@ -46,44 +56,44 @@ ROOT_SCHEMAS = ("fhr.json", "fhp.json", "fhgff3.json")
 
 # Section 2 of docs/DEVELOPMENT-TREE.md: files that serve established raw-main,
 # tag or Pages URLs, or are published companion copies. Each value is the
-# SHA-256 of the file in FAIR-bioHeaders-Specification main. A file that is
+# SHA-256 of the file in FAIR-bioHeaders-Specification at SHARED_TAG. A file that is
 # missing here, or whose bytes differ, fails the check.
 PUBLISHED = {
     "fhr.json": "694ab5afaf8c3743eacf9e2aacb5551f7cbe37073b6f4afc3ae4a65b47f9d4df",
-    "fhp.json": "2409739d4a223164ca368f93afa78c8f1e3809fb04ec46cc9a793cc5aaaba427",
-    "fhgff3.json": "20ce320f5d706f11ed21cdece4dfb56e3568b50be126e25b4016f46f2e8e416c",
+    "fhp.json": "92a0b3cbcfe69939ebfaac69f0c5958ce426c005873efe8d3e3eb0fc0dab6de5",
+    "fhgff3.json": "1942be4cefc8b3a2537942c2252b45fbcef87a5532486e4fd0f5d4c540e0fbf9",
     "jsonld/fhr.context.jsonld": "5e19e1a36797f2457316a28f89b1aeac39e23a5796696027346c591fc1565f51",
     "jsonld/terms.jsonld": "37457fe381ad473916213be850ba21c335a79b28dae0899bcd0d2cdb1473fd0f",
     "jsonld/terms.ttl": "e85c9867e640809b8c0de366255c1db2beaf1d90b9313e22e8e95ede21a0bbeb",
     "assessment/manifest.schema.json": "a5b5f2cfca0ff3ec40fd577e992754157e25827d8d3c24c507dcf65eb77492e2",
     "mappings/mapping-table.schema.json": "33f51dcf776bbce216035b7fe50956d4b2a3ee1c54280ecc3e3818f3d7a54eb9",
     "specs/013-schemaorg-export/contracts/export-table.schema.json": "d43d699a0c60d19ca3da596764101ad7f9299a309c70430a6244d66ec61ea911",
-    "examples/example.fhr.export.jsonld": "43665f3293945813290138b7e4dbac6ed6a7ba4a33605b0be26d01e36ff4a920",
-    "examples/example.fhr.fasta": "2a948f5062ed9a618d7850e5e8d4e75bc5ca5abed5f9e5e6b77cf9f1778616ab",
-    "examples/example.fhr.gfa": "0d0c42d9c9a7f83472697622c83f17afe878a7f4bf05ed4eb7a01080064c8c16",
-    "examples/example.fhr.json": "bd26248f11a96128f0ae7cb68fdeea3b942f9bb1f833e08b0c9fbe20dab3dd89",
-    "examples/example.fhr.jsonld": "2727130320249e3acda1920323d9d772b942981de5b36ca5a13bbc54bcffd4af",
-    "examples/example.fhr.yaml": "b91b570124a01dc73f04780d4b1d5d1c23404d9af810b7525f49e50db67f7735",
-    "examples/extension-fields.fhr.yaml": "c10ee133d2d0997fc0e2b0cf1755a93674adbb0dbee01a399925530fbf6ef66e",
-    "examples/example.microdata.fhr.html": "2ec01c66861bc4728981e882c63ee7a95106c508bc957419f60135e8b994ff36",
-    "examples/fhgff3/annotation.fhgff3.gff3": "04b8daf3d53b313f9c192821ae9108716962538b04cb1484cbf624c954c6174c",
-    "examples/fhgff3/annotation.fhgff3.yaml": "9b3482bef7f60a421152bd5d2de3e0185c8437de6e14ac8fac0497b7bede32bf",
-    "examples/fhgff3/embedded-fasta.fhgff3.gff3": "a11c3dc1b98f2e04d7442091ef68d59424327d19dee392d86c475cab842b0f32",
-    "examples/fhgff3/genome.fhr.fasta": "4eb16531a3c0c87a2a06fe84c3739bd9563bd77e18951c8233610b6a89984d19",
-    "examples/fhgff3/header-invalid.fhgff3.gff3": "d73a3466a03217e17579ba86fb145cc2a3466fd8ac136c34a219adf3d75b0708",
-    "examples/fhgff3/minimal-reference.fhgff3.json": "ba128038f5545de509a5096e2dff4edeacad797fb919e96d70409287665f6d2a",
+    "examples/example.fhr.export.jsonld": "908dd1007b9d6d56291dd4251df9ee863b288e1eacdf1207f3694fa45a87db71",
+    "examples/example.fhr.fasta": "8f45dd786a623071921d278c2392dd4e28638774498f9b8ac356086c3cb34496",
+    "examples/example.fhr.gfa": "1f382b5fa87a68f4409c7dc10be258e231b119a81922906e6723e941a46688a0",
+    "examples/example.fhr.json": "fbbba44a15e12cbb1371beebefc666bb6fb58f4977799d4a2e11af2784a8e6e9",
+    "examples/example.fhr.jsonld": "cafc34dd3710bc8622d21f87f90a102ce1691a683471abddcea92550dca26087",
+    "examples/example.fhr.yaml": "dab7fca71f16df0ac9048463b2b19447f58b2524dbaada38c62e918dfece5470",
+    "examples/extension-fields.fhr.yaml": "6df15a7b7b66c264ccacf96c8088935904e4e40c97aaa5ebff643ed21345b6f6",
+    "examples/example.microdata.fhr.html": "15025b6c752e8bfc565656371eb0ee7cad60169f47291aa4c5f0a52458c24107",
+    "examples/fhgff3/annotation.fhgff3.gff3": "7754357bd2280306b45cdbc804850fc59a52e79487483f2f9e2e7f0dda9fb437",
+    "examples/fhgff3/annotation.fhgff3.yaml": "417fd8b9f831b05041bfa1d3d216ea9199697212195c0990873ab6e6884b20d7",
+    "examples/fhgff3/embedded-fasta.fhgff3.gff3": "3bacaa2e918e7fd428abb7ba10d31fe86849ebdcf5e86422b4bbc0facb953988",
+    "examples/fhgff3/genome.fhr.fasta": "baebcb6a0c9af0b31d8bfe8ac9964864cd7a9bb7341edb922a2b32d14d1b7763",
+    "examples/fhgff3/header-invalid.fhgff3.gff3": "940fadf04c49e2e31d44b55c2a06a2845186bcdc4fbf619fef133df21a2f68fe",
+    "examples/fhgff3/minimal-reference.fhgff3.json": "01fc3332c3dd070062c36a82d0498fea6dd1ae1283e8e90403086eaf19c7aa9d",
     "examples/fhgff3/no-header.gff3": "d2f0e995edd2e9cb48f02661b8253e198c56c79de185feeb8482d19e469d36d6",
-    "examples/fhgff3/rich.fhgff3.yaml": "fc8310e0565a533a1e6107d91bb81e6e9368d78547d383e5de00cccffd2c171f",
-    "examples/fhgff3/stale-parent.fhgff3.gff3": "c1003eff5842ad49018d4583f04323abf1e64f21e12ff887e212c9f8d6254761",
-    "examples/fhp/example.fhp.fasta": "baceab7d1dfbb99f7cdcfe85492314486a0af9e301de572f7d67d0c7eb4426a2",
-    "examples/fhp/minimal-database.fhp.json": "fdc6eb7ef7e81d95dc4bc29bf051bd5523129fc0f8599ee04862289e23d9da8b",
-    "examples/fhp/minimal-mixed.fhp.json": "5594c9605864f89edccfab1e19b6fff9d24976ec0f17ce1405ad3b5ee3791864",
-    "examples/fhp/minimal-predicted.fhp.json": "dfec7c7055195b80c84e71c1d9ca322fb4b55545f7da7e57390183037ad18acd",
-    "examples/fhp/rich-database.fhp.json": "cef3cb277ea1385c8c5c16da9f185ac19cca025e54778646c75c09794005f9aa",
-    "examples/fhp/rich-mixed.fhp.yaml": "a9d0a4ff3f552aaf64c0c15c858f192d838d645ae2b10b60a827bc8a053e8ee2",
-    "examples/fhp/rich-predicted.fhp.yaml": "b7efdbc301288986612d961f27cfbbcf709c600d7f45dc0d4e82f1ea6d8ab2e9",
-    "examples/minimal.fhr.json": "9926b7ffd6698b664a196b5087e81d413c270bef21a6b85f3b302e4274490379",
-    "examples/minimal.fhr.jsonld": "9dc801f79341fe1ea820a4a8d5d2eca64034c6c24de5b68f9c68fc8479cfbc0f",
+    "examples/fhgff3/rich.fhgff3.yaml": "f25682136de1485e1f12f22010612647dcf47681b018cf5347ea9f52ef7a90bf",
+    "examples/fhgff3/stale-parent.fhgff3.gff3": "810d99d62f232c1aad41b5e9d6a474d813343a8903b1f3757da267a2ee925971",
+    "examples/fhp/example.fhp.fasta": "151621730e4236012af051206fe451597f56ae2aeb08c97a329e1bbed69059bf",
+    "examples/fhp/minimal-database.fhp.json": "2d85b84fb5ab14f60f4e520bef7f37ab380be2169f525c39d0bc7061f9add4a7",
+    "examples/fhp/minimal-mixed.fhp.json": "7a92350f908802c4686840e7061299397bc05e5e0c7e0e94494bc9cf5c3bcf59",
+    "examples/fhp/minimal-predicted.fhp.json": "87b95f044d0a2a0664c0ace06308e08c0a0738fc889f34263660cff744dbdcfe",
+    "examples/fhp/rich-database.fhp.json": "71e4d798bf4ffd45519b4a56a86181b161eae95d73a9d6a9ce1e2d6ae943d3d8",
+    "examples/fhp/rich-mixed.fhp.yaml": "cefe56807eb25d7c41101d5d3f9f67c847a3ab8ffdd623e8202ea6f74ee19b31",
+    "examples/fhp/rich-predicted.fhp.yaml": "2e4034c739cecd4880db05ad7a7ee066c91b32044c30dcc2ae90ffd1de75f3b5",
+    "examples/minimal.fhr.json": "97c875c01be3439d54a4323add9bc07e067064c547ec782e22941892f9ba96ea",
+    "examples/minimal.fhr.jsonld": "185eb8139052f5200fec9274456fee60687816450590bf7f60aa96f08f592408",
 }
 
 # Section 4 of docs/DEVELOPMENT-TREE.md: candidates assessed for removal. This
@@ -121,7 +131,7 @@ def unexpected_published(root, published=PUBLISHED):
             if name not in published:
                 unexpected.add(name)
     for path in root.glob("*.json"):
-        if path.is_file() and path.name not in ROOT_SCHEMAS:
+        if path.is_file() and not path.name.startswith(".") and path.name not in ROOT_SCHEMAS:
             unexpected.add(path.name)
     return sorted(unexpected)
 
@@ -138,7 +148,7 @@ def check_published(root, published=PUBLISHED):
         if actual != expected:
             problems.append(
                 f"changed published file: {name} (expected {expected[:12]}…, "
-                f"got {actual[:12]}…); synchronize the shared main copy")
+                f"got {actual[:12]}…); synchronize the shared {SHARED_TAG} copy")
     for name in unexpected_published(root, published):
         problems.append(
             f"unexpected published file: {name} (not in the published set; "
@@ -161,8 +171,8 @@ def check_shared(root, shared):
     return problems
 
 
-def check_remote(root, base=RAW_MAIN):
-    """Problems comparing the published set with raw shared main over the network."""
+def check_remote(root, ref=SHARED_TAG, base=RAW_BASE):
+    """Problems comparing the published set with the raw shared copies at ``ref``."""
     problems = []
     for name in sorted(PUBLISHED):
         local = root / name
@@ -170,7 +180,7 @@ def check_remote(root, base=RAW_MAIN):
             problems.append(f"missing published file: {name}")
             continue
         request = urllib.request.Request(
-            f"{base}/{name}", headers={"User-Agent": "fhr-development-tree-check"})
+            f"{base}/{ref}/{name}", headers={"User-Agent": "fhr-development-tree-check"})
         try:
             with urllib.request.urlopen(request, timeout=30) as response:
                 remote = response.read()
@@ -178,7 +188,7 @@ def check_remote(root, base=RAW_MAIN):
             problems.append(f"cannot fetch the shared copy of {name}: {error}")
             continue
         if local.read_bytes() != remote:
-            problems.append(f"published file differs from shared main: {name}")
+            problems.append(f"published file differs from shared {ref}: {name}")
     return problems
 
 
@@ -189,12 +199,16 @@ def removable_present(root, removable=REMOVABLE):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("--shared", type=Path,
+    comparison = parser.add_mutually_exclusive_group()
+    comparison.add_argument("--shared", type=Path,
                         help="compare the published set with a local "
                              f"{SHARED_REPOSITORY} checkout")
-    parser.add_argument("--remote", action="store_true",
-                        help="compare the published set with raw shared main over "
-                             "the network")
+    comparison.add_argument("--remote", action="store_true",
+                        help="compare the published set with the raw shared copies "
+                             f"at {SHARED_TAG} (or --ref) over the network")
+    parser.add_argument("--ref", default=SHARED_TAG,
+                        help=f"with --remote, the shared tag or branch to compare with "
+                             f"(default: the pinned {SHARED_TAG}; main is advisory only)")
     parser.add_argument("--strict", action="store_true",
                         help="also fail when a classified-removable file is "
                              "present (no additional effect while REMOVABLE is "
@@ -205,7 +219,8 @@ def main(argv=None):
 
     present = removable_present(ROOT)
     if args.list:
-        print(f"{len(PUBLISHED)} published/URL-served files; "
+        print(f"{len(PUBLISHED)} published/URL-served files pinned to shared "
+              f"{SHARED_TAG} ({SHARED_COMMIT[:8]}); "
               f"strict directories: {', '.join(STRICT_DIRECTORIES)}; "
               f"{len(REMOVABLE)} classified removable")
         for name in REMOVABLE:
@@ -215,12 +230,13 @@ def main(argv=None):
             print("  none classified; removals are deferred to a later change")
         return 0
 
+    # External agreement cannot replace the local frozen-byte/classification
+    # contract: two identically edited copies must still fail their recorded pin.
+    problems = check_published(ROOT, PUBLISHED)
     if args.shared:
-        problems = check_shared(ROOT, args.shared)
+        problems += check_shared(ROOT, args.shared)
     elif args.remote:
-        problems = check_remote(ROOT)
-    else:
-        problems = check_published(ROOT)
+        problems += check_remote(ROOT, args.ref)
     if args.strict and present:
         problems += [f"classified-removable file is still present: {name}"
                      for name in present]
@@ -238,7 +254,11 @@ def main(argv=None):
                     "present)")
     else:
         removals = "no files classified removable yet (removals deferred)"
-    print(f"ok: {len(PUBLISHED)} published files match their shared copy; "
+    if args.shared:
+        against = f"copy in {args.shared}"
+    else:
+        against = f"{args.ref if args.remote else SHARED_TAG} copy"
+    print(f"ok: {len(PUBLISHED)} published files match their shared {against}; "
           f"{removals}")
     return 0
 
