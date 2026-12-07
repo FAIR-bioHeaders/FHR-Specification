@@ -180,7 +180,7 @@ separately reviewed change can add entries to it (see below).
 
 | Candidate | Why it stays |
 | --- | --- |
-| `.claude/skills/speckit-*/SKILL.md` | Active agent tooling, not inherited FHP/FHGFF3 material. Removing it would change contributors' workflow and is outside this issue. |
+| `.agent/.claude/skills/speckit-*/SKILL.md` | Active Spec Kit tooling. The links under `.claude/skills/` retain Claude Code discovery. |
 | `.specify/**` | The same Spec Kit project configuration; `constitution.md` is referenced by historical plans and tasks. |
 | `specs/008-multi-format-tools/spec.md` | Historical design record for the family toolkit. It is not served by a URL, but `specs/**` is the project's design history and the issue asks to preserve history. |
 | `specs/005`, `006`, `007`, `009` | Per-type specs cited by established raw/blob URLs in FHT#5, FHP#1, FHGFF3#2 and `gff3-validator/pyproject.toml`. |
